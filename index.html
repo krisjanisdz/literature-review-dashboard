@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Literature Review Dashboard: DPP Architectures</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<style>
+  body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  details > summary { cursor: pointer; list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details[open] .chev { transform: rotate(90deg); }
+  .chev { transition: transform .15s; display: inline-block; }
+  tbody tr { cursor: pointer; }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+<script>
+/* =====================================================================
+   FILL THIS BLOCK WITH YOUR REAL DATA ONLY.
+   Every number comes from your count log, every paper from clean_dataset.ris.
+   Nothing below may be invented. Leave a field empty ("" or null) if unknown.
+   ===================================================================== */
+const DATA = {
+  topic: "Literature review of blockchain technology usage in Digital Product Passports in the context of second-hand product history",
+  researchQuestion: "RQ2: What types of centralized and decentralized architectures are used for Digital Product Passports (DPPs)?",
+  author: "Krišjānis Dzenis",            // your name
+  searchDate: "26 November 2026",
+
+  databases: [
+    { name: "OpenAlex", raw: 400, afterFilters: null, why: "Open, free index with broad coverage of journals and repositories; usable from home without campus or VPN access to Scopus or Web of Science." },
+  ],
+  // Boolean query pasted into OpenAlex (confirm it is word-for-word what you pasted)
+  query: '("digital product passport" OR "product passport" OR "battery passport") AND (architecture OR framework OR "use phase" OR maintenance OR repair OR owner*)',
+  searchNotes: "OpenAlex filters: Open Access = yes, Type = article. Zotero's automatic duplicate check merged 1 record. Zotero found full-text PDFs for 214 of the 399. Papers were included only if they were peer-reviewed, had a full text, and described or compared a DPP architecture; repository uploads (e.g. Zenodo) were excluded.",
+
+  prisma: {
+    identified: 400,           // OpenAlex export
+    afterDuplicates: 399,      // after Zotero Duplicate Items > Merge
+    fullTextFound: 214,        // Zotero "Find Available PDFs"
+    elicit: 7,                 // papers put into the Elicit extraction table
+    notebooklm: 8,             // full-text PDFs analysed in NotebookLM (7 + Plociennik)
+    excludedTitleAbstract: null,
+    fullTextAssessed: null,
+    excludedFullText: null,
+    citationSearch: 1,         // added via ResearchRabbit (Plociennik et al., 2022)
+    included: 8                // 7 from the OpenAlex set + 1 from citation search
+  },
+
+  papers: [
+    // Values from the Elicit table (26 Nov 2026), shortened; key details spot-checked against the full-text PDFs.
+    // Architecture labels follow Elicit except Koppelaar (Elicit: Federated) and Weiß (Elicit: Federated, kept), see checklist.
+    { authors: "Babel et al.", year: 2026,
+      title: "Whose passport is it anyway? A decentralized web3-inspired architecture for sovereign digital product passports in the circular economy",
+      venue: "Electronic Markets", architecture: "Decentralized",
+      storage: "Product credentials held in consumers' digital wallets; NFT ownership records on a distributed ledger. No single off-chain database specified.",
+      writers: "Value-chain actors issue signed credentials; consumers hold them and transfer ownership via the NFT, without a central DPP operator.",
+      method: "Prototype",
+      finding: "Separating data authenticity (credentials) from ownership (NFTs) keeps product data accessible across resale and even if the issuer exits. Proof of concept, not field-validated.",
+      doi: "10.1007/s12525-026-00927-7", source: "OpenAlex" },
+    { authors: "Abreu, Pereira & Barata", year: 2025,
+      title: "Blockchain-based digital product passport: design principles and demonstration",
+      venue: "International Journal of Production Research", architecture: "Decentralized",
+      storage: "Product, event and transformation records on a permissioned Hyperledger Fabric ledger; large files off-chain (cloud storage) with hashes on-chain.",
+      writers: "Authorised producers at each supply-chain stage write their own events; consumers and certifiers are read-only; network admins approve new members.",
+      method: "Prototype",
+      finding: "An end-to-end blockchain DPP across the textile supply chain works with lifecycle traceability and role-based access; adoption and implementation challenges remain.",
+      doi: "10.1080/00207543.2025.2464161", source: "OpenAlex" },
+    { authors: "de Diego & Gutiérrez-Agüero", year: 2025,
+      title: "Decentralized Digital Product Passport Building Blocks for Enhancing Supply Chain Sovereignty and Circular Economy Practices",
+      venue: "IEEE Access", architecture: "Decentralized",
+      storage: "Verifiable credentials in Aries wallets; lifecycle entries and public product data in a permissioned Hyperledger Besu registry, which cannot be modified or erased.",
+      writers: "Credential issuers sign attributes; authorised lifecycle actors write registry entries under a tiered permission model set by the DPP creator.",
+      method: "Prototype",
+      finding: "Self-sovereign identity, a decentralized registry and permissions together support DPP identity, traceability and selective disclosure for AAS assets; evaluation is mainly qualitative.",
+      doi: "10.1109/access.2025.3594826", source: "OpenAlex" },
+    { authors: "Khairy & Falcitelli", year: 2026,
+      title: "A DLT- and ZKP-Enabled Framework for Privacy-Preserving Digital Product Passports in Maritime Container Logistics",
+      venue: "Logistics", architecture: "Hybrid",
+      storage: "Raw telemetry and DPP events off-chain on a oneM2M platform; only hashes / Merkle roots anchored on the IOTA ledger; zero-knowledge proofs in event records.",
+      writers: "The carrier-operated DPP core writes events; logistics partners add EPCIS events via access-controlled paths; customs, insurers and ports only verify proofs.",
+      method: "Prototype",
+      finding: "Events can be anchored and compliance proven without revealing sensitive sensor data; tested only on a single host with synthetic data.",
+      doi: "10.3390/logistics10080177", source: "OpenAlex" },
+    { authors: "Koppelaar et al.", year: 2023,
+      title: "A Digital Product Passport for Critical Raw Materials Reuse and Recycling",
+      venue: "Sustainability", architecture: "Hybrid",
+      storage: "Data stays with providers and is exchanged through data-space connectors, with an optional central DPP data store; both can be mixed. No blockchain.",
+      writers: "Manufacturers register products; collectors and recyclers update lifecycle status and report recovery results, governed by connector policies.",
+      method: "Conceptual framework",
+      finding: "Stakeholder-informed design defines DPP workflows for tracking critical raw materials through collection, sorting and recycling; the architecture is proposed, not yet validated.",
+      doi: "10.3390/su15021405", source: "OpenAlex" },
+    { authors: "Rossi et al.", year: 2026,
+      title: "Digital Transformation: A Data Space-based Framework for Life Cycle Assessment Data Sharing",
+      venue: "IEEE Engineering Management Review", architecture: "Federated",
+      storage: "LCA datasets stay in providers' own systems or clouds and are shared through connectors under usage policies; no blockchain.",
+      writers: "Each organisation publishes and maintains its own data; a governance authority coordinates trust, onboarding and shared rules.",
+      method: "Conceptual framework",
+      finding: "Compared against requirements, data spaces fit better than blockchain for interoperability, flexible usage control, scaling and data sovereignty; not yet tested in pilots.",
+      doi: "10.1109/emr.2026.3719555", source: "OpenAlex" },
+    { authors: "Weiß et al.", year: 2025,
+      title: "Advanced MRO Processes in Industry 4.0 with Proactive Asset Administration Shell and Digital Product Passport",
+      venue: "International Journal of Prognostics and Health Management", architecture: "Federated",
+      storage: "Condition and lifecycle data managed by each asset's Asset Administration Shell and exchanged through an MRO data space; no blockchain.",
+      writers: "The asset's own AAS records monitored and predicted condition; the chosen service provider records maintenance outcomes in the DPP.",
+      method: "Prototype",
+      finding: "AAS and DPP can close the loop from fault detection to maintenance and lifecycle updates; shown on a drone/robot testbed, not in real operations.",
+      doi: "10.36001/ijphm.2025.v16i2.4508", source: "OpenAlex" },
+    // Added via ResearchRabbit citation map (not in the OpenAlex set, not in the Elicit table).
+    // Fields checked against the full-text PDF (sections 3, 4, 6).
+    { authors: "Plociennik et al.", year: 2022,
+      title: "Towards a Digital Lifecycle Passport for the Circular Economy",
+      venue: "Procedia CIRP", architecture: "Centralized",
+      storage: "Passports (AAS files) stored in one cloud platform (community + public cloud) with a web app on top; external passports can be linked in through a broker registry. No blockchain.",
+      writers: "Platform roles (passport architect, provider, analyst, cloud customer, visitor) set access rights; each stakeholder owns its own submodels and decides who may read them.",
+      method: "Prototype",
+      finding: "A cloud-hosted lifecycle passport lets recyclers sort e-waste automatically. Passports were made per product category, not per item, so an individual product's history (e.g. last maintenance) is left to future research.",
+      doi: "10.1016/j.procir.2022.02.021", source: "ResearchRabbit" },
+  ],
+
+  // My own first draft (written from the NotebookLM answers), kept word for word.
+  synthesisDraft: "Centralized DPP architecture advocate Plociennik et al. (2022) says that centralized and hybrid cloud repositories, based SaaS platforms using the Asset Administration Shell,  offer standardized and accessible framework for product tracking with multiple stakeholders and automated e-waste sorting. However, blockchain-based architecture paper authors Abreu et al. (2025), de Diego & Gutiérrez-Agüero (2025), Khairy & Falcitelli (2026), and Babel et al. (2026) conclude that blockchain or Distributed Ledge Technology is necessary for the Digital Product Passports because of its guarantee of data immutability, tamper-evident audit trails and decentralized trust that does not need to rely on a central intermediary.",
+  synthesis: "Plociennik et al. (2022) propose a centralized DPP architecture: a cloud-based (SaaS) app built on the Asset Administration Shell, which gives multiple stakeholders a standardized and accessible way to track products and supports automated e-waste sorting. In contrast, Abreu et al. (2025), de Diego and Gutiérrez-Agüero (2025), Khairy and Falcitelli (2026), and Babel et al. (2026) argue that blockchain or Distributed Ledger Technology is a better fit for Digital Product Passports, because it makes data immutable, provides tamper-evident audit trails, and builds trust without a central intermediary.",   // Paperpal-polished, two wording fixes checked against the papers
+  // Gaps from NotebookLM prompt 7.3 (26 Nov 2026), shortened; key claims checked against the PDFs.
+  gaps: [
+    { title: "No real-world validation, costs or governance",
+      text: "The architectures are conceptual or tested only in lab prototypes with synthetic data. None is piloted across real companies, and the costs for small firms and the governance between competitors are not yet worked out.",
+      source: "Rossi et al., 2026; Abreu et al., 2025; Babel et al., 2026; de Diego & Gutiérrez-Agüero, 2025" },
+    { title: "Trust at the point of data entry",
+      text: "A ledger protects records after they are written, but nothing proves the input was true (the operator is assumed to be an \"honest prover\"), and reliably linking a passport to the right physical object is still open.",
+      source: "Khairy & Falcitelli, 2026; Plociennik et al., 2022" },
+    { title: "History through resale is not guaranteed",
+      text: "Only one paper models resale, and there the maintenance history reaches the next owner only if the seller chooses to share it; this is untested with real buyers. Passports made per product category cannot hold an individual item's history at all, such as its last maintenance date.",
+      source: "Babel et al., 2026; Plociennik et al., 2022" }
+  ],
+  consensus: "Asked \"Are decentralized architectures better than centralized ones for digital product passports?\" (Deep mode, 56 papers read). The Consensus Meter did not appear because fewer than 5 papers answer the question directly. The written answer: decentralized architectures are not uniformly better; hybrid and federated designs fit DPP requirements best.",
+  // APA 7th, formatted by Claude from the Zotero / OpenAlex metadata (Zotero's local API was switched off).
+  // *text* is shown in italics. Can be replaced with Zotero's own "Create Bibliography" export.
+  bibliography: [
+    "Abreu, H., Pereira, V., & Barata, J. (2025). Blockchain-based digital product passport: Design principles and demonstration. *International Journal of Production Research, 63*(16), 5863–5882. https://doi.org/10.1080/00207543.2025.2464161",
+    "Babel, M., Guthmann, C., Körner, M.-F., Kranz, T., & Strüker, J. (2026). Whose passport is it anyway? A decentralized web3-inspired architecture for sovereign digital product passports in the circular economy. *Electronic Markets, 36*(1), Article 84. https://doi.org/10.1007/s12525-026-00927-7",
+    "de Diego, S., & Gutiérrez-Agüero, I. (2025). Decentralized digital product passport building blocks for enhancing supply chain sovereignty and circular economy practices. *IEEE Access, 13*, 137973–137985. https://doi.org/10.1109/access.2025.3594826",
+    "Khairy, S., & Falcitelli, M. (2026). A DLT- and ZKP-enabled framework for privacy-preserving digital product passports in maritime container logistics. *Logistics, 10*(8), Article 177. https://doi.org/10.3390/logistics10080177",
+    "Koppelaar, R., Pamidi, S., Hajósi, E., Herreras, L., Leroy, P., Jung, H.-Y., Concheso, A., Daniel, R., Francisco, F., Parrado, C., Dell’Ambrogio, S., Guggiari, F., Leone, D., & Fontana, A. (2023). A digital product passport for critical raw materials reuse and recycling. *Sustainability, 15*(2), Article 1405. https://doi.org/10.3390/su15021405",
+    "Plociennik, C., Pourjafarian, M., Nazeri, A., Windholz, W., Knetsch, S., Rickert, J., Ciroth, A., Lopes, A. do C. P., Hagedorn, T., Vogelgesang, M., Benner, W., Gassmann, A., Bergweiler, S., Ruskowski, M., Schebek, L., & Weidenkaff, A. (2022). Towards a digital lifecycle passport for the circular economy. *Procedia CIRP, 105*, 122–127. https://doi.org/10.1016/j.procir.2022.02.021",
+    "Rossi, L., Marra, E., Capuzzimati, C., Chaves, A. C., Baptista, A., & Menato, S. (2026). Digital transformation: A data space-based framework for life cycle assessment data sharing. *IEEE Engineering Management Review*. Advance online publication. https://doi.org/10.1109/emr.2026.3719555",
+    "Weiß, M., Kamtsiuris, A., Raddatz, F., & Wende, G. (2025). Advanced MRO processes in Industry 4.0 with proactive Asset Administration Shell and digital product passport. *International Journal of Prognostics and Health Management, 16*(2). https://doi.org/10.36001/ijphm.2025.v16i2.4508"
+  ],
+  deviations: [
+    "Only OpenAlex was searched (working from home, no campus access to Scopus or Web of Science).",
+    "Only Zotero's automatic duplicate check was used; it does not flag copies with different DOIs.",
+    "Peer-review screening was done when choosing the papers, because the OpenAlex \"article\" filter also lets in repository uploads.",
+    "The Consensus Meter did not appear (it needs at least 5 papers that answer the question directly); the written answer is used instead."
+  ],
+  toolsNote: "Search: OpenAlex. Citation search: ResearchRabbit. Reference management: Zotero. AI assistance: Consensus, Elicit, ResearchRabbit, NotebookLM, Paperpal; all AI output was checked against the source PDFs."
+};
+</script>
+
+<header class="bg-slate-900 text-white">
+  <div class="max-w-7xl mx-auto px-4 py-8">
+    <p class="text-sm uppercase tracking-wider text-indigo-300">Literature Review Dashboard</p>
+    <h1 id="topic" class="text-2xl md:text-3xl font-bold mt-1"></h1>
+    <p id="meta" class="mt-2 text-sm text-slate-400"></p>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-4 py-8 space-y-8">
+
+  <section class="space-y-4">
+    <div class="bg-white rounded-xl shadow-sm p-4 border-l-4 border-indigo-600">
+      <p class="text-xs uppercase tracking-wide text-slate-500">Research question</p>
+      <p id="rqCard" class="mt-1 font-medium text-slate-900"></p>
+    </div>
+    <div id="kpis" class="grid grid-cols-2 md:grid-cols-5 gap-4"></div>
+  </section>
+
+  <section class="bg-white rounded-xl shadow-sm p-6">
+    <h2 class="text-xl font-semibold mb-4">Search strategy</h2>
+    <div class="grid md:grid-cols-2 gap-6">
+      <div>
+        <h3 class="font-medium text-slate-600 mb-2">Databases</h3>
+        <div id="dbList" class="space-y-3"></div>
+      </div>
+      <div>
+        <h3 class="font-medium text-slate-600 mb-2">Boolean query</h3>
+        <pre id="query" class="bg-slate-100 rounded-lg p-3 text-sm whitespace-pre-wrap break-words"></pre>
+        <p id="searchNotes" class="text-sm text-slate-500 mt-2"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid md:grid-cols-2 gap-6">
+    <div class="bg-white rounded-xl shadow-sm p-6 md:col-span-2">
+      <h2 class="text-xl font-semibold mb-1">PRISMA flow</h2>
+      <p class="text-sm text-slate-500 mb-4">Records at each stage of selection. Green: added through citation search (ResearchRabbit).</p>
+      <div class="relative h-72"><canvas id="prismaChart"></canvas></div>
+      <p id="prismaEmpty" class="hidden text-sm text-slate-500">PRISMA counts not filled in yet.</p>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm p-6">
+      <h2 class="text-xl font-semibold mb-4">Included papers by year</h2>
+      <div class="relative h-64"><canvas id="yearChart"></canvas></div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm p-6">
+      <h2 class="text-xl font-semibold mb-4">By methodology</h2>
+      <div class="relative h-64"><canvas id="methodChart"></canvas></div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm p-6 md:col-span-2">
+      <h2 class="text-xl font-semibold mb-4">By architecture type (RQ2)</h2>
+      <div class="relative h-64"><canvas id="archChart"></canvas></div>
+    </div>
+  </section>
+
+  <section class="bg-white rounded-xl shadow-sm p-6">
+    <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-4">
+      <div>
+        <h2 class="text-xl font-semibold">Source matrix</h2>
+        <p class="text-sm text-slate-500">Click a row to open the paper's DOI in a new tab.</p>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="q" type="search" placeholder="Search author, title, finding..." class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-full sm:w-64">
+        <select id="fArch" class="border border-slate-300 rounded-lg px-3 py-2 text-sm"><option value="">All architectures</option></select>
+        <select id="fMethod" class="border border-slate-300 rounded-lg px-3 py-2 text-sm"><option value="">All methods</option></select>
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-sm">
+        <thead class="bg-slate-100 text-left text-slate-600">
+          <tr>
+            <th class="px-3 py-2">Author &amp; year</th>
+            <th class="px-3 py-2">Title</th>
+            <th class="px-3 py-2">Architecture</th>
+            <th class="px-3 py-2">Data stored</th>
+            <th class="px-3 py-2">Who writes</th>
+            <th class="px-3 py-2">Method</th>
+            <th class="px-3 py-2">Key finding</th>
+            <th class="px-3 py-2">DOI</th>
+          </tr>
+        </thead>
+        <tbody id="rows" class="divide-y divide-slate-100"></tbody>
+      </table>
+    </div>
+    <p id="rowCount" class="text-xs text-slate-500 mt-2"></p>
+  </section>
+
+  <section class="bg-white rounded-xl shadow-sm p-6 space-y-6">
+    <h2 class="text-xl font-semibold">Synthesis &amp; Research Gaps</h2>
+    <div class="grid md:grid-cols-2 gap-4">
+      <div class="rounded-lg border border-slate-200 p-4">
+        <p class="text-xs uppercase tracking-wide text-slate-500 mb-2">My draft</p>
+        <p id="synthesisDraft" class="leading-relaxed text-slate-700"></p>
+      </div>
+      <div class="rounded-lg border border-indigo-200 bg-indigo-50/40 p-4">
+        <p class="text-xs uppercase tracking-wide text-indigo-700 mb-2">Paperpal-polished (academic)</p>
+        <p id="synthesis" class="leading-relaxed"></p>
+      </div>
+    </div>
+    <div>
+      <h3 class="font-medium text-slate-600 mb-2">Research gaps for Business Informatics</h3>
+      <div id="gaps" class="grid md:grid-cols-3 gap-4"></div>
+    </div>
+    <p id="consensus" class="text-sm text-slate-500"></p>
+  </section>
+
+  <section class="bg-white rounded-xl shadow-sm p-6">
+    <details>
+      <summary class="text-xl font-semibold flex items-center gap-2"><span class="chev">&#9656;</span> Deviations from the lab guide</summary>
+      <ul id="deviations" class="mt-4 list-disc pl-5 space-y-1 text-sm"></ul>
+    </details>
+  </section>
+
+  <section class="bg-white rounded-xl shadow-sm p-6">
+    <details>
+      <summary class="text-xl font-semibold flex items-center gap-2"><span class="chev">&#9656;</span> References (APA 7th)</summary>
+      <ol id="bib" class="mt-4 space-y-2 text-sm pl-6 -indent-6"></ol>
+    </details>
+  </section>
+
+  <footer id="tools" class="text-xs text-slate-500 pb-8"></footer>
+</main>
+
+<script>
+(function () {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = id => document.getElementById(id);
+  const has = v => v !== null && v !== undefined && v !== "";
+  const todo = txt => `<span class="text-slate-400 italic">${esc(txt)}</span>`;
+  const PALETTE = ["#4f46e5", "#059669", "#94a3b8", "#a5b4fc", "#6ee7b7", "#475569", "#312e81", "#065f46"];
+  const P = DATA.prisma || {};
+  const papers = DATA.papers || [];
+  const dbs = DATA.databases || [];
+
+  $("topic").textContent = DATA.topic;
+  $("meta").textContent = [DATA.author, DATA.searchDate && ("Search run " + DATA.searchDate)].filter(Boolean).join(" · ");
+
+  // KPI cards
+  const years = papers.map(p => +p.year).filter(Boolean);
+  $("rqCard").textContent = DATA.researchQuestion;
+  const kpis = [
+    ["Records identified", P.identified, "OpenAlex export"],
+    ["After deduplication", P.afterDuplicates, "unique records in Zotero"],
+    ["Full text available", P.fullTextFound, "PDFs found by Zotero"],
+    ["Analysed in Elicit", P.elicit, "data-extraction table"],
+    ["Analysed in NotebookLM", P.notebooklm, "full-text PDFs, incl. 1 from ResearchRabbit"]
+  ];
+  $("kpis").innerHTML = kpis.map(([label, v, sub], i) => `
+    <div class="bg-white rounded-xl shadow-sm p-4 ${i === kpis.length - 1 ? "col-span-2 md:col-span-1 ring-1 ring-emerald-200" : ""}">
+      <p class="text-xs uppercase tracking-wide text-slate-500">${esc(label)}</p>
+      <p class="text-2xl font-bold mt-1 ${has(v) ? (i === kpis.length - 1 ? "text-emerald-700" : "text-slate-900") : "text-slate-300"}">${has(v) ? esc(v) : "–"}</p>
+      <p class="text-xs text-slate-400 mt-1">${esc(sub)}</p>
+    </div>`).join("");
+
+  // Search strategy
+  $("dbList").innerHTML = dbs.length ? dbs.map(d => `
+    <div class="border border-slate-200 rounded-lg p-3">
+      <div class="flex justify-between"><span class="font-medium">${esc(d.name)}</span>
+      <span class="text-sm text-slate-500">${has(d.raw) ? esc(d.raw) + " hits" : ""}${has(d.afterFilters) ? " → " + esc(d.afterFilters) + " after filters" : ""}</span></div>
+      ${d.why ? `<p class="text-sm text-slate-600 mt-1">${esc(d.why)}</p>` : ""}
+    </div>`).join("") : todo("Databases not filled in yet.");
+  $("query").textContent = DATA.query;
+  $("searchNotes").textContent = DATA.searchNotes || "";
+
+  // Charts
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  Chart.defaults.color = "#475569";
+  const emptyNote = (canvasId, msg) => {
+    const c = $(canvasId); c.parentElement.className = ""; c.parentElement.innerHTML = `<p class="text-sm text-slate-400 italic">${esc(msg)}</p>`;
+  };
+
+  const stages = [
+    ["Identified (OpenAlex)", P.identified],
+    ["After duplicates removed", P.afterDuplicates],
+    ["Full text available", P.fullTextFound],
+    ["Full texts assessed", P.fullTextAssessed],
+    ["Analysed in Elicit", P.elicit],
+    ["Added by citation search", P.citationSearch],
+    ["Included (NotebookLM)", P.included]
+  ].filter(s => has(s[1]));
+  if (stages.length) {
+    const valueLabels = { id: "valueLabels", afterDatasetsDraw(chart) {
+      const { ctx } = chart; ctx.save(); ctx.fillStyle = "#0f172a"; ctx.font = "600 12px " + Chart.defaults.font.family; ctx.textBaseline = "middle";
+      chart.getDatasetMeta(0).data.forEach((bar, i) => {
+        const v = chart.data.datasets[0].data[i];
+        ctx.fillText((chart.data.labels[i].startsWith("Added") ? "+" : "") + v, bar.x + 6, bar.y);
+      }); ctx.restore(); } };
+    new Chart($("prismaChart"), {
+      type: "bar", plugins: [valueLabels],
+      data: { labels: stages.map(s => s[0]), datasets: [{ data: stages.map(s => s[1]), backgroundColor: stages.map((s, i) => s[0].startsWith("Added") ? "#059669" : PALETTE[0]), borderRadius: 4 }] },
+      options: {
+        indexAxis: "y", maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { afterLabel: ctx => {
+          const i = ctx.dataIndex; if (i === 0 || stages[i][0].startsWith("Added")) return "";
+          const prev = stages.slice(0, i).reverse().find(s => !s[0].startsWith("Added"));
+          return prev ? `${prev[1] - stages[i][1]} removed since previous stage` : "";
+        } } } },
+        layout: { padding: { right: 36 } },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } }
+      }
+    });
+    const ex = [];
+    if (has(P.excludedTitleAbstract)) ex.push(`${P.excludedTitleAbstract} excluded at title/abstract`);
+    if (has(P.excludedFullText)) ex.push(`${P.excludedFullText} excluded at full text`);
+    if (ex.length) { const n = document.createElement("p"); n.className = "text-sm text-slate-500 mt-2"; n.textContent = ex.join(" · "); $("prismaChart").parentElement.after(n); }
+  } else { $("prismaChart").parentElement.classList.add("hidden"); $("prismaEmpty").classList.remove("hidden"); }
+
+  if (papers.length) {
+    const yc = {}; years.forEach(y => yc[y] = (yc[y] || 0) + 1);
+    const ys = Object.keys(yc).sort();
+    new Chart($("yearChart"), {
+      type: "bar",
+      data: { labels: ys, datasets: [{ data: ys.map(y => yc[y]), backgroundColor: PALETTE[0], borderRadius: 4 }] },
+      options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
+    });
+    const doughnut = (id, key) => {
+      const c = {}; papers.forEach(p => { const k = p[key] || "Not stated"; c[k] = (c[k] || 0) + 1; });
+      const ks = Object.keys(c).sort((a, b) => c[b] - c[a]);
+      new Chart($(id), {
+        type: "doughnut",
+        data: { labels: ks, datasets: [{ data: ks.map(k => c[k]), backgroundColor: ks.map((k, i) => PALETTE[i % PALETTE.length]), borderWidth: 2, borderColor: "#fff" }] },
+        options: { maintainAspectRatio: false, cutout: "60%", plugins: { legend: { position: "right" } } }
+      });
+    };
+    doughnut("methodChart", "method");
+    doughnut("archChart", "architecture");
+  } else {
+    ["yearChart", "methodChart", "archChart"].forEach(id => emptyNote(id, "No papers filled in yet."));
+  }
+
+  // Filters + table
+  const uniq = key => [...new Set(papers.map(p => p[key]).filter(Boolean))].sort();
+  uniq("architecture").forEach(v => $("fArch").insertAdjacentHTML("beforeend", `<option>${esc(v)}</option>`));
+  uniq("method").forEach(v => $("fMethod").insertAdjacentHTML("beforeend", `<option>${esc(v)}</option>`));
+  const doiUrl = d => !d ? "" : /^https?:\/\//.test(d) ? d : "https://doi.org/" + d.replace(/^doi:\s*/i, "");
+  function render() {
+    const q = $("q").value.trim().toLowerCase(), fa = $("fArch").value, fm = $("fMethod").value;
+    const list = papers.filter(p =>
+      (!fa || p.architecture === fa) && (!fm || p.method === fm) &&
+      (!q || Object.values(p).join(" ").toLowerCase().includes(q)));
+    $("rows").innerHTML = list.length ? list.map(p => `
+      <tr class="hover:bg-indigo-50" data-url="${esc(doiUrl(p.doi))}" title="${p.doi ? "Open DOI " + esc(p.doi) : "No DOI"}">
+        <td class="px-3 py-2 whitespace-nowrap font-medium">${esc(p.authors)} (${esc(p.year)})</td>
+        <td class="px-3 py-2 min-w-[14rem]">${esc(p.title)}${p.venue ? `<div class="text-xs text-slate-500">${esc(p.venue)}</div>` : ""}</td>
+        <td class="px-3 py-2"><span class="inline-block bg-indigo-100 text-indigo-800 rounded px-2 py-0.5 text-xs">${esc(p.architecture)}</span></td>
+        <td class="px-3 py-2">${esc(p.storage)}</td>
+        <td class="px-3 py-2">${esc(p.writers)}</td>
+        <td class="px-3 py-2 whitespace-nowrap">${esc(p.method)}</td>
+        <td class="px-3 py-2">${esc(p.finding)}</td>
+        <td class="px-3 py-2 whitespace-nowrap">${p.doi ? `<a class="text-indigo-700 underline" href="${esc(doiUrl(p.doi))}" target="_blank" rel="noopener">Open ↗</a>` : "–"}</td>
+      </tr>`).join("") : `<tr><td colspan="8" class="px-3 py-6 text-center text-slate-400 italic">${papers.length ? "No papers match the filter." : "No papers filled in yet."}</td></tr>`;
+    $("rowCount").textContent = papers.length ? `Showing ${list.length} of ${papers.length} papers` : "";
+  }
+  $("rows").addEventListener("click", e => { if (e.target.closest("a")) return; const tr = e.target.closest("tr[data-url]"); if (tr && tr.dataset.url) window.open(tr.dataset.url, "_blank", "noopener"); });
+  ["q", "fArch", "fMethod"].forEach(id => $(id).addEventListener("input", render));
+  render();
+
+  // Synthesis
+  $("synthesis").innerHTML = DATA.synthesis ? esc(DATA.synthesis) : todo("Synthesis paragraph not filled in yet.");
+  $("synthesisDraft").innerHTML = DATA.synthesisDraft ? esc(DATA.synthesisDraft) : todo("Draft not filled in yet.");
+  $("gaps").innerHTML = (DATA.gaps || []).length ? DATA.gaps.map((g, i) => `
+    <div class="border-l-4 border-emerald-600 bg-slate-50 rounded-r-lg p-4">
+      <p class="font-medium">${esc(g.title || "Gap " + (i + 1))}</p>
+      <p class="text-sm mt-1">${esc(g.text)}</p>
+      ${g.source ? `<p class="text-xs text-slate-500 mt-2">Source: ${esc(g.source)}</p>` : ""}
+    </div>`).join("") : todo("Gaps not filled in yet.");
+  $("consensus").textContent = DATA.consensus ? "Consensus check: " + DATA.consensus : "";
+
+  // Bibliography
+  $("bib").innerHTML = (DATA.bibliography || []).length ? DATA.bibliography.map(b => `<li>${esc(b).replace(/\*([^*]+)\*/g, "<em>$1</em>").replace(/(https?:\/\/[^\s<]+)/g, '<a class="text-indigo-700 underline break-all" href="$1" target="_blank" rel="noopener">$1</a>')}</li>`).join("") : `<li class="indent-0">${todo("Paste the Zotero APA 7th export here.")}</li>`;
+  $("deviations").innerHTML = (DATA.deviations || []).map(d => `<li>${esc(d)}</li>`).join("");
+  $("tools").textContent = DATA.toolsNote || "";
+})();
+</script>
+</body>
+</html>
